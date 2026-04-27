@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { pricingApi } from '../services/api';
-import { Lock, User, Activity } from 'lucide-react';
+import { Lock, User, Zap } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 const Login = ({ onLoginSuccess }) => {
   const [username, setUsername] = useState('');
@@ -24,14 +25,26 @@ const Login = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="glass-card w-full max-w-md p-8 animate-in zoom-in duration-300">
-        <div className="flex flex-col items-center mb-8">
-          <div className="p-3 bg-primary rounded-xl mb-4">
-            <Activity className="w-8 h-8 text-white" />
-          </div>
-          <h1 className="text-2xl font-bold">Secure Access</h1>
-          <p className="text-gray-400">Enter your credentials to manage risk</p>
+    <div className="min-h-screen flex items-center justify-center bg-background bg-gradient-premium p-4 overflow-hidden">
+      <motion.div 
+        initial={{ opacity: 0, scale: 0.9, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        className="glass-card w-full max-w-md p-10 relative"
+      >
+        <div className="absolute -top-24 -left-24 w-48 h-48 bg-primary/20 rounded-full blur-3xl"></div>
+        <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-accent/20 rounded-full blur-3xl"></div>
+
+        <div className="flex flex-col items-center mb-10 relative z-10">
+          <motion.div 
+            whileHover={{ rotate: 180 }}
+            transition={{ duration: 0.5 }}
+            className="p-4 bg-accent rounded-2xl mb-4 shadow-xl shadow-accent/30"
+          >
+            <Zap className="w-10 h-10 text-white" />
+          </motion.div>
+          <h1 className="text-4xl font-bold tracking-tighter bg-gradient-to-r from-white to-gray-500 bg-clip-text text-transparent">OptiPrice</h1>
+          <p className="text-gray-500 mt-2 font-medium">Advanced Derivative Intelligence</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -74,13 +87,13 @@ const Login = ({ onLoginSuccess }) => {
           </button>
         </form>
 
-        <div className="mt-8 text-center">
-            <p className="text-xs text-gray-500">
-                Production-grade multi-derivative pricing engine.<br/>
-                © 2026 RiskAware Systems
+        <div className="mt-10 text-center relative z-10">
+            <p className="text-[10px] text-gray-600 uppercase tracking-widest font-bold">
+                Professional Grade Pricing Engine<br/>
+                Powered by OptiModel O(1)
             </p>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };

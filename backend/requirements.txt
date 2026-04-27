@@ -5,4 +5,10 @@ pandas
 scipy
 pydantic
 python-multipart
+scikit-learn
+python-jose[cryptography]
+passlib[bcrypt]
+bcrypt==3.2.0
+yfinance
+websockets
 # cors-headers not needed, using fastapi.middleware.cors

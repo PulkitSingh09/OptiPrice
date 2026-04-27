@@ -27,6 +27,9 @@ export const pricingApi = {
   calculateCDSRisk: (data) => api.post('/cds/risk', data),
   runSimulation: (data) => api.post('/simulation/run', data),
   calculateVaR: (returns) => api.post('/risk/var', { returns }),
+  predictPrice: (data) => api.post('/ml/predict', null, { params: data }),
+  getPayoff: (strike, premium, type) => api.get('/options/payoff', { params: { strike, premium, option_type: type } }),
+  chat: (message) => api.post('/chat', null, { params: { message } }),
 };
 
 export default api;

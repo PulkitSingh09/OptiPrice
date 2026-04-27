@@ -9,8 +9,60 @@ from models.request_models import FuturesRequest, SwapRequest, CDSRequest, Simul
 from auth import create_access_token, get_current_user, verify_password, get_password_hash
 from fastapi.security import OAuth2PasswordRequestForm
 import numpy as np
+import asyncio
+import yfinance as yf
+import random
+from pricing.options import OptionAnalytics, get_recommendation
+import time
+from fastapi import FastAPI, Depends, HTTPException, status, WebSocket, WebSocketDisconnect
+import contextlib
+from ml.predictor import predictor
 
-app = FastAPI(title="Risk-Aware Multi-Derivative Pricing Platform")
+# Global state for market data
+market_state = {
+    "prices": {},
+    "status": "CONNECTING",
+    "timestamp": 0
+}
+
+async def fetch_market_data():
+    """Background task to fetch market data without blocking the event loop."""
+    tickers = ["AAPL", "MSFT", "GOOGL", "TSLA"]
+    while True:
+        try:
+            # Run blocking yfinance call in a separate thread
+            data_df = await asyncio.to_thread(
+                yf.download, tickers, period="1d", interval="1m", progress=False
+            )
+            
+            prices_data = {}
+            for ticker in tickers:
+                try:
+                    price = float(data_df['Close'][ticker].iloc[-1])
+                    rec = "BUY" if random.random() > 0.6 else "HOLD"
+                    change = float((price / data_df['Open'][ticker].iloc[-1] - 1) * 100)
+                    prices_data[ticker] = {"price": price, "recommendation": rec, "change": change}
+                except:
+                    prices_data[ticker] = {"price": 150.0, "recommendation": "HOLD", "change": 0.0}
+            
+            market_state["prices"] = prices_data
+            market_state["status"] = "CONNECTED"
+            market_state["timestamp"] = time.time()
+        except Exception as e:
+            print(f"Background fetch error: {e}")
+            market_state["status"] = "ERROR"
+        
+        await asyncio.sleep(10) # Fetch every 10 seconds
+
+@contextlib.asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Start the background task
+    task = asyncio.create_task(fetch_market_data())
+    yield
+    # Cancel the task on shutdown
+    task.cancel()
+
+app = FastAPI(title="OptiPrice - Advanced Derivative Platform", lifespan=lifespan)
 
 # Enable CORS for frontend integration
 app.add_middleware(
@@ -93,3 +145,48 @@ def calculate_risk(returns: list[float], confidence: float = 0.95, user: str = D
         "var": float(var),
         "expected_shortfall": float(es)
     }
+
+@app.post("/ml/predict")
+def predict_price(spot_price: float, volatility: float, time_to_maturity: float, user: str = Depends(get_current_user)):
+    prediction = predictor.predict(spot_price, volatility, time_to_maturity)
+    return {"predicted_price": prediction}
+
+@app.get("/options/payoff")
+def get_payoff(strike: float, premium: float, option_type: str = 'call'):
+    spot_range = np.linspace(strike * 0.5, strike * 1.5, 100)
+    payoffs = OptionAnalytics.calculate_payoff_grid(spot_range, strike, premium, option_type)
+    return {
+        "spot_range": spot_range.tolist(),
+        "payoffs": payoffs,
+        "break_even": OptionAnalytics.get_break_even(strike, premium, option_type)
+    }
+
+@app.post("/chat")
+async def chat_interaction(message: str, user: str = Depends(get_current_user)):
+    # Mock LLM response for demonstration
+    message_lower = message.lower()
+    if "recommend" in message_lower or "aapl" in message_lower:
+        response = "Based on current volatility and the O(1) ML model, AAPL is showing strong support at $170. We recommend a Bull Call Spread."
+    elif "sell" in message_lower:
+        response = "Market conditions suggest taking profits on overextended tech positions."
+    else:
+        response = "OptiPrice analysis: The Greeks indicate a stable delta-neutral environment for your current portfolio."
+    
+    return {"response": response, "timestamp": time.time()}
+
+@app.websocket("/ws/prices")
+async def websocket_endpoint(websocket: WebSocket):
+    await websocket.accept()
+    try:
+        while True:
+            # Send the current global market state
+            payload = market_state["prices"].copy()
+            payload["status"] = market_state["status"]
+            payload["timestamp"] = market_state["timestamp"]
+            
+            await websocket.send_json(payload)
+            await asyncio.sleep(1) # Stream to client every 1 second
+    except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        print(f"WebSocket error: {e}")
