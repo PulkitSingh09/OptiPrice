@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+numpy
+pandas
+scipy
+pydantic
+python-multipart
+# cors-headers not needed, using fastapi.middleware.cors
